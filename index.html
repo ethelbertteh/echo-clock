@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Big Clock</title>
+<style>
+  :root {
+    --bg: #000;
+    --fg: #f2efe8;
+    --dim: #8a867e;
+  }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: none;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Helvetica Neue", Roboto, Arial, sans-serif;
+  }
+  #face {
+    text-align: center;
+    transition: transform 2s ease, opacity 0.6s ease;
+  }
+  #time {
+    font-size: min(31vw, 64vh);
+    font-weight: 300;
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  #date {
+    margin-top: 3vh;
+    font-size: min(5vw, 9vh);
+    font-weight: 400;
+    color: var(--dim);
+  }
+  /* Night levels, cycled by tapping */
+  body.dim  #face { opacity: 0.45; }
+  body.dark #face { opacity: 0.18; }
+  #hint {
+    position: fixed;
+    bottom: 3vh;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 2.6vh;
+    color: var(--dim);
+    transition: opacity 1s ease;
+  }
+  #hint.gone { opacity: 0; }
+  /* The keep-awake video must be "visible" to count, so it is 1px and nearly transparent */
+  #keepawake {
+    position: fixed;
+    width: 1px; height: 1px;
+    bottom: 0; right: 0;
+    opacity: 0.01;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <div id="face">
+    <div id="time">--:--</div>
+    <div id="date"></div>
+  </div>
+  <div id="hint">Tap once for full screen. Tap again to dim.</div>
+  <video id="keepawake" src="keepawake.mp4" muted loop playsinline autoplay></video>
+
+<script>
+  var timeEl = document.getElementById('time');
+  var dateEl = document.getElementById('date');
+  var face = document.getElementById('face');
+  var hint = document.getElementById('hint');
+  var video = document.getElementById('keepawake');
+
+  var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var months = ['January','February','March','April','May','June','July',
+                'August','September','October','November','December'];
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function tick() {
+    var d = new Date();
+    timeEl.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    dateEl.textContent = days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()];
+    // Wait until the start of the next minute, so the clock never lags
+    setTimeout(tick, 60000 - d.getSeconds() * 1000 - d.getMilliseconds() + 50);
+  }
+  tick();
+
+  // Drift the clock a few pixels every few minutes to avoid screen burn-in
+  setInterval(function () {
+    var x = Math.round((Math.random() - 0.5) * 30);
+    var y = Math.round((Math.random() - 0.5) * 20);
+    face.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  }, 5 * 60 * 1000);
+
+  // Keep the screen awake: the looping silent video, plus the Wake Lock API where supported
+  function keepAwake() {
+    try { var p = video.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    try {
+      if ('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(function () {});
+    } catch (e) {}
+  }
+  keepAwake();
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) keepAwake();
+  });
+  // If the video ever stalls, restart it
+  setInterval(function () { if (video.paused) keepAwake(); }, 30000);
+
+  // Taps: first goes full screen, later taps cycle brightness
+  var levels = ['', 'dim', 'dark'];
+  var level = 0;
+  var saved = null;
+  try { saved = localStorage.getItem('clock-level'); } catch (e) {}
+  if (saved !== null) { level = +saved || 0; document.body.className = levels[level]; }
+
+  document.addEventListener('click', function () {
+    keepAwake();
+    hint.className = 'gone';
+    var fs = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fs) {
+      var el = document.documentElement;
+      var req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) { try { req.call(el); } catch (e) {} }
+      return;
+    }
+    level = (level + 1) % levels.length;
+    document.body.className = levels[level];
+    try { localStorage.setItem('clock-level', level); } catch (e) {}
+  });
+
+  setTimeout(function () { hint.className = 'gone'; }, 8000);
+</script>
+</body>
+</html>
