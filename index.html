@@ -257,8 +257,8 @@
   .p-white  { background: radial-gradient(ellipse at 50% 45%, #fbfbf6, #dcdcd2 120%); }
   .p-pink   { background: radial-gradient(ellipse at 50% 45%, #ff6b86, #d73a5a 120%); }
   .p-yellow { grid-row: 1 / span 2; grid-column: 2; background: radial-gradient(ellipse at 50% 45%, #f4fb6a, #cfd83a 120%); }
-  .lcdseg { stroke: #1b1c12; stroke-linecap: butt; }
-  .lcdseg.off { opacity: 0.07; }
+  .lcdseg { fill: #1b1c12; stroke: #1b1c12; stroke-linecap: butt; }
+  .lcdseg.off { opacity: 0.045; }
   .lcdlabel { font-family: "Outfit", sans-serif; font-weight: 600; fill: #1b1c12; letter-spacing: 1.5px; }
   .lcdink { fill: #1b1c12; stroke: #1b1c12; }
 
@@ -406,19 +406,13 @@
 <video id="keepawake" src="keepawake.mp4" muted loop playsinline autoplay></video>
 
 <script>
+  // Active styles, in swipe order. Others (digital, nixie, orbit, words, led,
+  // analogue, lava, sunrise) are still built below; add them back here to re-enable.
   var THEMES = [
-    { id: 'digital',  name: 'Plain' },
     { id: 'flip',     name: 'Flip' },
-    { id: 'lcd',      name: 'LCD' },
-    { id: 'nixie',    name: 'Nixie' },
-    { id: 'orbit',    name: 'Orbit', smooth: true },
     { id: 'type',     name: 'Typographic' },
-    { id: 'words',    name: 'Words' },
-    { id: 'led',      name: 'Red LED' },
-    { id: 'analogue', name: 'Analogue', smooth: true },
     { id: 'moon',     name: 'Moon' },
-    { id: 'lava',     name: 'Lava lamp' },
-    { id: 'sunrise',  name: 'Sunrise' }
+    { id: 'lcd',      name: 'LCD' }
   ];
   var NIGHT_START = 22, NIGHT_END = 7; // automatic warm dimming between these hours
 
@@ -789,33 +783,52 @@
   }
 
   /* ---------- LCD panels ---------- */
-  // A 14-segment cell in a 60 x 100 box. Big digits use only the 7 outer segments.
+  // An upright LCD cell in a 60 x 100 box. Segments are chunky blocks with
+  // angled ends and small gaps, like a real liquid-crystal display.
+  // Big digits use only the 7 outer segments; letters use all 14.
+  var T = 13, G = 1.3, W = 60, H = 100, M = 50, C = 30, IT = 7, P = T / 2;
+  function pts(a) { return a.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' '); }
+  // Pointed ends: every segment tapers to a sharp tip where it meets its neighbours
+  function diag(x1, y1, x2, y2) {
+    var o = IT * 0.5;
+    return pts([[x1 - o, y1], [x1 + o, y1], [x2 + o, y2], [x2 - o, y2]]);
+  }
   var SEG14 = {
-    a: [8,4,52,4], d: [8,96,52,96],
-    f: [4,8,4,46], e: [4,54,4,92], b: [56,8,56,46], c: [56,54,56,92],
-    g1: [8,50,27,50], g2: [33,50,52,50],
-    i: [30,10,30,44], m: [30,56,30,90],
-    h: [11,11,25,43], j: [49,11,35,43], l: [25,57,11,89], k: [35,57,49,89]
+    a:  pts([[G+P,P-P],[W-G-P,0],[W-G,P*0.0+0.01],[W-T-G,T],[T+G,T],[G,0.01]]),
+    d:  pts([[G,H],[T+G,H-T],[W-T-G,H-T],[W-G,H],[W-G-P,H],[G+P,H]]),
+    f:  pts([[0,G],[T,T+G],[T,M-P-G],[P,M-G],[0,M-P-G]]),
+    e:  pts([[0,M+P+G],[P,M+G],[T,M+P+G],[T,H-T-G],[0,H-G]]),
+    b:  pts([[W,G],[W,M-P-G],[W-P,M-G],[W-T,M-P-G],[W-T,T+G]]),
+    c:  pts([[W,M+P+G],[W,H-G],[W-T,H-T-G],[W-T,M+P+G],[W-P,M+G]]),
+    g1: pts([[P+G,M],[T+G,M-P],[C-G,M-P],[C-G,M+P],[T+G,M+P]]),
+    g2: pts([[W-P-G,M],[W-T-G,M-P],[C+G,M-P],[C+G,M+P],[W-T-G,M+P]]),
+    g:  pts([[P+G,M],[T+G,M-P],[W-T-G,M-P],[W-P-G,M],[W-T-G,M+P],[T+G,M+P]]),
+    i:  pts([[C,T+G],[C+IT/2,T+G+IT/2],[C+IT/2,M-P-G],[C-IT/2,M-P-G],[C-IT/2,T+G+IT/2]]),
+    m:  pts([[C-IT/2,M+P+G],[C+IT/2,M+P+G],[C+IT/2,H-T-G-IT/2],[C,H-T-G],[C-IT/2,H-T-G-IT/2]]),
+    h:  diag(T+G+IT*0.6, T+G+1, C-IT/2-G-IT*0.5, M-P-G-1),
+    j:  diag(W-T-G-IT*0.6, T+G+1, C+IT/2+G+IT*0.5, M-P-G-1),
+    l:  diag(C-IT/2-G-IT*0.5, M+P+G+1, T+G+IT*0.6, H-T-G-1),
+    k:  diag(C+IT/2+G+IT*0.5, M+P+G+1, W-T-G-IT*0.6, H-T-G-1)
   };
-  var SEVEN = ['a','b','c','d','e','f','g1','g2'];
+  var SEVEN = ['a','b','c','d','e','f','g']; // number cells use one solid middle bar
   var GLYPH = {
     '0':'a b c d e f', '1':'b c', '2':'a b g1 g2 e d', '3':'a b g1 g2 c d', '4':'f g1 g2 b c',
     '5':'a f g1 g2 c d', '6':'a f e d c g1 g2', '7':'a b c', '8':'a b c d e f g1 g2', '9':'a b c d f g1 g2',
     S:'a f g1 g2 c d', U:'f e d c b', N:'f e h k c b', M:'f e h j b c', O:'a b c d e f', T:'a i m',
     E:'a f g1 e d', W:'f e l k b c', D:'a b c d i m', H:'f e b c g1 g2', F:'a f e g1', R:'a b f e g1 g2 k',
-    I:'a d i m', A:'a b c e f g1 g2', K:'f e g1 j k', ' ':''
+    I:'a d i m', A:'a b c e f g1 g2', ' ':''
   };
-  function lcdCell(svg, x, y, sc, full, w) {
-    var g = svgEl('g', { transform: 'translate(' + x + ',' + y + ') scale(' + sc + ') skewX(-5)' }, svg);
+  function lcdCell(svg, x, y, sc, full) {
+    var g = svgEl('g', { transform: 'translate(' + x + ',' + y + ') scale(' + sc + ')' }, svg);
     var segs = {};
-    (full ? Object.keys(SEG14) : SEVEN).forEach(function (k) {
-      var c = SEG14[k];
-      segs[k] = svgEl('line', { x1: c[0], y1: c[1], x2: c[2], y2: c[3], 'class': 'lcdseg off', 'stroke-width': w || 7 }, g);
+    (full ? Object.keys(SEG14).filter(function (k) { return k !== 'g'; }) : SEVEN).forEach(function (k) {
+      segs[k] = svgEl('polygon', { points: SEG14[k], 'class': 'lcdseg off', 'stroke-width': 0 }, g);
     });
     return segs;
   }
   function lcdSet(cell, ch) {
     var on = ' ' + (GLYPH[ch] || '') + ' ';
+    if (on.indexOf(' g1 ') >= 0) on += 'g ';
     for (var k in cell) cell[k].setAttribute('class', on.indexOf(' ' + k + ' ') >= 0 ? 'lcdseg' : 'lcdseg off');
   }
   function lcdText(svg, x, y, size, txt, anchor) {
@@ -827,14 +840,14 @@
 
   // White panel: day + date
   var lcdW = document.getElementById('lcdW');
-  var dayCells = [0, 1, 2].map(function (i) { return lcdCell(lcdW, 46 + i * 66, 38, 0.95, true, 9.5); });
-  lcdText(lcdW, 556, 98, 26, 'TODAY', 'end');
+  var dayCells = [0, 1, 2].map(function (i) { return lcdCell(lcdW, 40 + i * 70, 34, 1.0, true); });
+  lcdText(lcdW, 560, 96, 26, 'T O D A Y', 'end');
   var dateCells = [];
-  var dx = 44;
+  var dx = 40;
   for (var i = 0; i < 8; i++) {
-    dateCells.push(lcdCell(lcdW, dx, 196, 0.78, false, 11));
-    dx += 58;
-    if (i === 1 || i === 3) { lcdDot(lcdW, dx - 6, 268, 8); dx += 14; }
+    dateCells.push(lcdCell(lcdW, dx, 200, 0.82, false));
+    dx += 59;
+    if (i === 1 || i === 3) { lcdDot(lcdW, dx - 2, 270, 9); dx += 16; }
   }
 
   // Pink panel: sky + moon phase
@@ -856,12 +869,12 @@
   // Yellow panel: big time, seconds, week number
   var lcdY = document.getElementById('lcdY');
   var timeCells = [];
-  [40, 180, 380, 520].forEach(function (x) { timeCells.push(lcdCell(lcdY, x, 150, 2.05, false, 10.5)); });
-  var colonA = lcdDot(lcdY, 334, 205, 22), colonB = lcdDot(lcdY, 326, 285, 22);
-  lcdText(lcdY, 64, 560, 22, 'SEC');
-  var secCells = [lcdCell(lcdY, 60, 590, 0.95, false, 11), lcdCell(lcdY, 128, 590, 0.95, false, 11)];
-  lcdText(lcdY, 640, 560, 22, 'WEEK', 'end');
-  var wkCells = [lcdCell(lcdY, 506, 590, 0.95, false, 11), lcdCell(lcdY, 574, 590, 0.95, false, 11)];
+  [36, 190, 380, 534].forEach(function (x) { timeCells.push(lcdCell(lcdY, x, 130, 2.2, false)); });
+  var colonA = lcdDot(lcdY, 341, 196, 24), colonB = lcdDot(lcdY, 341, 286, 24);
+  lcdText(lcdY, 50, 556, 22, 'SEC');
+  var secCells = [lcdCell(lcdY, 46, 584, 1.05, false), lcdCell(lcdY, 120, 584, 1.05, false)];
+  lcdText(lcdY, 660, 556, 22, 'WEEK', 'end');
+  var wkCells = [lcdCell(lcdY, 523, 584, 1.05, false), lcdCell(lcdY, 597, 584, 1.05, false)];
 
   function isoWeek(d) {
     var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -873,7 +886,8 @@
   function renderLcd(d) {
     var day = DAYS[d.getDay()].slice(0, 3).toUpperCase();
     for (var i = 0; i < 3; i++) lcdSet(dayCells[i], day[i]);
-    var ds = pad(d.getDate()) + pad(d.getMonth() + 1) + d.getFullYear();
+    var mo = d.getMonth() + 1;
+    var ds = pad(d.getDate()) + (mo < 10 ? ' ' + mo : '' + mo) + d.getFullYear();
     for (i = 0; i < 8; i++) lcdSet(dateCells[i], ds[i]);
     var ts = pad(d.getHours()) + pad(d.getMinutes());
     lcdSet(timeCells[0], ts[0] === '0' ? ' ' : ts[0]);
