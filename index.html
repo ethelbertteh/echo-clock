@@ -981,6 +981,9 @@
   }
   // Numeral backing so the horizontal line stops neatly at 3 and 9
   var dayLabel = svgEl('text', { x: MX + 4, y: MY + 112, 'font-size': 22, 'text-anchor': 'middle', 'class': 'midday' }, midSvg);
+  // Date window between the centre and the 3, like a watch
+  svgEl('rect', { x: MX + 104, y: MY - 25, width: 132, height: 50, rx: 4, 'class': 'midface', stroke: 'var(--tick)', 'stroke-width': 1.6, style: 'stroke: var(--tick)' }, midSvg);
+  var dateLabel = svgEl('text', { x: MX + 170, y: MY + 9, 'font-size': 23, 'text-anchor': 'middle', 'class': 'midnum' }, midSvg);
   // Hands (drawn pointing at 12, then rotated)
   var hands = svgEl('g', { filter: 'url(#handshadow)' }, midSvg);
   var midH = svgEl('path', { d: 'M-11,34 L-8,-196 Q0,-212 8,-196 L11,34 Z', 'class': 'midhand' }, hands);
@@ -1004,6 +1007,8 @@
     midS.setAttribute('transform', 'translate(' + MX + ',' + MY + ') rotate(' + s * 6 + ')');
     var dayTxt = DAYS[d.getDay()].toUpperCase();
     if (dayLabel.textContent !== dayTxt) dayLabel.textContent = dayTxt;
+    var dateTxt = d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3).toUpperCase();
+    if (dateLabel.textContent !== dateTxt) dateLabel.textContent = dateTxt;
     var dark = !isDaylight(d) || /dark=1/.test(location.search);
     if (/dark=0/.test(location.search)) dark = false;
     midSec.classList.toggle('dark', dark);
