@@ -106,46 +106,10 @@
   @keyframes flapUp   { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
 
   /* ---------- Nixie ---------- */
-  #t-nixie { flex-direction: row; gap: 2.4vw; background: radial-gradient(ellipse at 50% 60%, #1a120c, #050302 70%); }
-  .tube {
-    position: relative;
-    width: 18vw;
-    height: 66vh;
-    border-radius: 9vw 9vw 2vh 2vh;
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    background:
-      linear-gradient(90deg, rgba(255,255,255,0.09), rgba(255,255,255,0.015) 25%, rgba(255,255,255,0.01) 70%, rgba(255,255,255,0.07)),
-      repeating-linear-gradient(60deg, rgba(255,180,120,0.035) 0 1px, transparent 1px 1.4vh),
-      repeating-linear-gradient(-60deg, rgba(255,180,120,0.035) 0 1px, transparent 1px 1.4vh);
-    box-shadow: inset 0 0 4vh rgba(0, 0, 0, 0.6);
-    font-family: "Saira Condensed", sans-serif;
-    font-weight: 300;
-  }
-  .tube::after {
-    content: "";
-    position: absolute;
-    left: -6%; right: -6%; bottom: -3vh;
-    height: 4vh;
-    border-radius: 1vh;
-    background: linear-gradient(#2a2420, #110d0a);
-  }
-  .tube span {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 50vh;
-    line-height: 1;
-    color: rgba(255, 140, 60, 0.06);
-    transition: color 0.25s, text-shadow 0.25s;
-  }
-  .tube span.on {
-    color: #ffc89a;
-    text-shadow: 0 0 0.6vh #ff9a3c, 0 0 2.5vh #ff6a00, 0 0 6vh #ff4a00;
-  }
-  .nixcolon { display: flex; flex-direction: column; gap: 14vh; }
-  .nixcolon i { width: 1.8vh; height: 1.8vh; border-radius: 50%; background: #ffb070; box-shadow: 0 0 2vh #ff6a00; }
+  #t-nixie { background: radial-gradient(ellipse at 50% 85%, #2a1608 0%, #0a0604 45%, #030202 80%); }
+  #nixsvg { width: 96vw; max-height: 92vh; }
+  .cath { fill: none; stroke: #4a3222; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; }
+  .litd { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 
   /* ---------- Orbit ---------- */
   #t-orbit { background: radial-gradient(circle at 50% 50%, #0f1220, #04050a 70%); }
@@ -302,9 +266,7 @@
   </section>
 
   <section class="theme" id="t-nixie">
-    <div class="tube"></div><div class="tube"></div>
-    <div class="nixcolon"><i></i><i></i></div>
-    <div class="tube"></div><div class="tube"></div>
+    <svg id="nixsvg" viewBox="0 0 520 300" xmlns="http://www.w3.org/2000/svg"></svg>
   </section>
 
   <section class="theme" id="t-orbit">
@@ -473,25 +435,99 @@
   }
 
   /* ---------- Nixie ---------- */
+  // Each digit is drawn as a wire shape in a 60 x 100 box, like a real cathode
+  var NIX = {
+    0: 'M30,4 C48,4 56,22 56,50 C56,78 48,96 30,96 C12,96 4,78 4,50 C4,22 12,4 30,4 Z',
+    1: 'M20,18 L34,4 L34,96',
+    2: 'M6,24 C6,11 17,4 30,4 C44,4 54,12 54,27 C54,46 32,62 6,96 L56,96',
+    3: 'M6,18 C10,8 20,4 30,4 C44,4 52,13 52,26 C52,40 42,48 27,48 C44,48 56,58 56,72 C56,88 44,96 30,96 C17,96 7,90 4,80',
+    4: 'M44,96 L44,4 L4,70 L58,70',
+    5: 'M52,4 L13,4 L8,45 C14,40 22,38 30,38 C46,38 56,50 56,66 C56,84 44,96 29,96 C17,96 8,90 4,80',
+    6: 'M49,9 C43,5 37,4 31,4 C14,4 5,24 5,54 C5,80 15,96 31,96 C46,96 55,84 55,68 C55,52 45,42 31,42 C18,42 8,51 6,62',
+    7: 'M4,4 L56,4 L20,96',
+    8: 'M30,48 C16,48 8,40 8,26 C8,13 17,4 30,4 C43,4 52,13 52,26 C52,40 44,48 30,48 C14,48 4,58 4,72 C4,87 15,96 30,96 C45,96 56,87 56,72 C56,58 46,48 30,48 Z',
+    9: 'M11,91 C17,95 23,96 29,96 C46,96 55,76 55,46 C55,20 45,4 29,4 C14,4 5,16 5,32 C5,48 15,58 29,58 C42,58 52,49 54,38'
+  };
+  var STACK = [1, 6, 2, 7, 5, 0, 4, 9, 8, 3]; // back-to-front order of the metal cathodes
+  var nixSvg = document.getElementById('nixsvg');
+  nixSvg.innerHTML =
+    '<defs>' +
+      '<filter id="neon" x="-40%" y="-40%" width="180%" height="180%">' +
+        '<feGaussianBlur in="SourceGraphic" stdDeviation="5" result="wide"/>' +
+        '<feGaussianBlur in="SourceGraphic" stdDeviation="1.6" result="near"/>' +
+        '<feMerge><feMergeNode in="wide"/><feMergeNode in="wide"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge>' +
+      '</filter>' +
+      '<pattern id="hex" width="7" height="12.124" patternUnits="userSpaceOnUse">' +
+        '<path d="M0,3.03 L3.5,1.01 L7,3.03 M3.5,1.01 L3.5,-3 M0,3.03 L0,9.09 L3.5,11.11 L7,9.09 L7,3.03 M3.5,11.11 L3.5,15" fill="none" stroke="#8a6a52" stroke-width="0.35"/>' +
+      '</pattern>' +
+      '<linearGradient id="glass" x1="0" x2="1">' +
+        '<stop offset="0" stop-color="#fff" stop-opacity="0.10"/>' +
+        '<stop offset="0.18" stop-color="#fff" stop-opacity="0.025"/>' +
+        '<stop offset="0.75" stop-color="#fff" stop-opacity="0.01"/>' +
+        '<stop offset="1" stop-color="#fff" stop-opacity="0.08"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="haze" cx="50%" cy="58%" r="55%">' +
+        '<stop offset="0" stop-color="#ff6a1a" stop-opacity="0.3"/>' +
+        '<stop offset="1" stop-color="#ff7a2a" stop-opacity="0"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="getter" x1="0" x2="1">' +
+        '<stop offset="0" stop-color="#5c5a58"/><stop offset="0.5" stop-color="#d8d6d2"/><stop offset="1" stop-color="#4a4846"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#3a2416"/><stop offset="0.15" stop-color="#24160d"/><stop offset="1" stop-color="#0e0805"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="lamp" cx="50%" cy="50%" r="50%">' +
+        '<stop offset="0" stop-color="#ffe0c0"/><stop offset="0.35" stop-color="#ff8a3a"/><stop offset="1" stop-color="#ff5a00" stop-opacity="0"/>' +
+      '</radialGradient>' +
+    '</defs>';
+
+  function tubeOutline(x) { return 'M' + x + ',62 A50,50 0 0 1 ' + (x + 100) + ',62 L' + (x + 100) + ',252 L' + x + ',252 Z'; }
+
+  // Wooden plinth under everything
+  svgEl('rect', { x: 0, y: 252, width: 520, height: 40, rx: 6, fill: 'url(#wood)' }, nixSvg);
+  svgEl('rect', { x: 0, y: 252, width: 520, height: 1.2, fill: '#6a4428', opacity: 0.6 }, nixSvg);
+
   var tubes = [];
-  Array.prototype.forEach.call(document.querySelectorAll('.tube'), function (t) {
-    var spans = [];
-    // Real nixie tubes stack all ten digits; the unlit ones show faintly
-    [1, 0, 2, 9, 3, 8, 4, 7, 5, 6].forEach(function (n) {
-      var s = document.createElement('span');
-      s.textContent = n;
-      t.appendChild(s);
-      spans[n] = s;
-    });
-    tubes.push({ spans: spans, val: -1 });
+  [8, 118, 302, 412].forEach(function (x, ti) {
+    var g = svgEl('g', {}, nixSvg);
+    svgEl('clipPath', { id: 'tc' + ti }, g).appendChild(svgEl('path', { d: tubeOutline(x) }));
+    var inner = svgEl('g', { 'clip-path': 'url(#tc' + ti + ')' }, g);
+    svgEl('rect', { x: x, y: 0, width: 100, height: 252, fill: 'url(#haze)' }, inner);
+    // Pins and supports at the bottom
+    for (var p = 0; p < 6; p++) svgEl('line', { x1: x + 22 + p * 11, y1: 252, x2: x + 26 + p * 9.6, y2: 214, stroke: '#3a3532', 'stroke-width': 0.9 }, inner);
+    svgEl('rect', { x: x + 14, y: 212, width: 72, height: 3, rx: 1.5, fill: '#2a2624' }, inner);
+    // Metal cathodes (all ten), then the lit one on top
+    var dg = svgEl('g', { transform: 'translate(' + (x + 12.5) + ',80) scale(1.25)' }, inner);
+    STACK.forEach(function (n) { svgEl('path', { d: NIX[n], 'class': 'cath' }, dg); });
+    var lit = svgEl('path', { d: NIX[0], 'class': 'litd', stroke: '#ffb27a', 'stroke-width': 2.4, filter: 'url(#neon)' }, dg);
+    var litCol = svgEl('path', { d: NIX[0], 'class': 'litd', stroke: '#ff4d00', 'stroke-width': 5.5, opacity: 0.75 }, dg);
+    dg.insertBefore(litCol, lit);
+    // Honeycomb mesh in front of the digits
+    svgEl('rect', { x: x, y: 40, width: 100, height: 175, fill: 'url(#hex)', opacity: 0.42 }, inner);
+    // Getter (silver tip) at the top of the dome
+    svgEl('ellipse', { cx: x + 50, cy: 20, rx: 9, ry: 5, fill: 'url(#getter)', opacity: 0.85 }, inner);
+    svgEl('rect', { x: x + 49.4, y: 24, width: 1.2, height: 16, fill: '#55514d' }, inner);
+    // Glass body and reflections
+    svgEl('path', { d: tubeOutline(x), fill: 'url(#glass)', stroke: 'rgba(255,255,255,0.16)', 'stroke-width': 0.8 }, g);
+    svgEl('rect', { x: x + 9, y: 58, width: 5, height: 180, rx: 2.5, fill: '#fff', opacity: 0.09 }, g);
+    svgEl('rect', { x: x + 88, y: 70, width: 2.5, height: 160, rx: 1.2, fill: '#fff', opacity: 0.05 }, g);
+    tubes.push({ lit: lit, col: litCol, val: -1 });
   });
+
+  // Colon: two small neon lamps
+  [128, 178].forEach(function (y) {
+    svgEl('circle', { cx: 260, cy: y, r: 12, fill: 'url(#lamp)', opacity: 0.9 }, nixSvg);
+    svgEl('circle', { cx: 260, cy: y, r: 3.2, fill: '#ffd2a8', filter: 'url(#neon)' }, nixSvg);
+    svgEl('circle', { cx: 260, cy: y, r: 9, fill: 'none', stroke: 'rgba(255,255,255,0.14)', 'stroke-width': 0.7 }, nixSvg);
+  });
+
   function renderNixie(d) {
     var s = pad(d.getHours()) + pad(d.getMinutes());
     for (var i = 0; i < 4; i++) {
       var n = +s[i];
       if (tubes[i].val === n) continue;
-      if (tubes[i].val >= 0) tubes[i].spans[tubes[i].val].className = '';
-      tubes[i].spans[n].className = 'on';
+      tubes[i].lit.setAttribute('d', NIX[n]);
+      tubes[i].col.setAttribute('d', NIX[n]);
       tubes[i].val = n;
     }
   }
