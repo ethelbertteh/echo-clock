@@ -229,6 +229,39 @@
   }
   #t-sunrise .date { color: rgba(255, 255, 255, 0.75); }
 
+  /* ---------- LCD panels ---------- */
+  #t-lcd.on {
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+    grid-template-rows: 1fr 1fr;
+    align-items: stretch;
+    justify-content: stretch;
+    gap: 1.8vh;
+    padding: 1.8vh;
+    box-sizing: border-box;
+    background: #0c0c0c;
+  }
+  .panel {
+    position: relative;
+    border-radius: 0.8vh;
+    overflow: hidden;
+    box-shadow: inset 0 0 3vh rgba(0, 0, 0, 0.28), inset 0 0 0.4vh rgba(0, 0, 0, 0.5);
+  }
+  .panel::after { /* glossy reflection on the plastic window */
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(160deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 35%, transparent 60%);
+    pointer-events: none;
+  }
+  .panel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .p-white  { background: radial-gradient(ellipse at 50% 45%, #fbfbf6, #dcdcd2 120%); }
+  .p-pink   { background: radial-gradient(ellipse at 50% 45%, #ff6b86, #d73a5a 120%); }
+  .p-yellow { grid-row: 1 / span 2; grid-column: 2; background: radial-gradient(ellipse at 50% 45%, #f4fb6a, #cfd83a 120%); }
+  .lcdseg { stroke: #1b1c12; stroke-linecap: butt; }
+  .lcdseg.off { opacity: 0.07; }
+  .lcdlabel { font-family: "Outfit", sans-serif; font-weight: 600; fill: #1b1c12; letter-spacing: 1.5px; }
+  .lcdink { fill: #1b1c12; stroke: #1b1c12; }
+
   /* ---------- UI bits ---------- */
   #toast, #hint {
     position: fixed;
@@ -361,6 +394,12 @@
     <div class="date"></div>
   </section>
 
+  <section class="theme" id="t-lcd">
+    <div class="panel p-white"><svg id="lcdW" viewBox="0 0 600 340" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="panel p-pink"><svg id="lcdP" viewBox="0 0 600 340" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="panel p-yellow"><svg id="lcdY" viewBox="0 0 700 760" preserveAspectRatio="xMidYMid meet"></svg></div>
+  </section>
+
 </div><div id="amber"></div></div>
 <div id="toast"></div>
 <div id="hint">Tap: full screen, then dim. Swipe: change style.</div>
@@ -370,6 +409,7 @@
   var THEMES = [
     { id: 'digital',  name: 'Plain' },
     { id: 'flip',     name: 'Flip' },
+    { id: 'lcd',      name: 'LCD' },
     { id: 'nixie',    name: 'Nixie' },
     { id: 'orbit',    name: 'Orbit', smooth: true },
     { id: 'type',     name: 'Typographic' },
@@ -748,6 +788,115 @@
     }
   }
 
+  /* ---------- LCD panels ---------- */
+  // A 14-segment cell in a 60 x 100 box. Big digits use only the 7 outer segments.
+  var SEG14 = {
+    a: [8,4,52,4], d: [8,96,52,96],
+    f: [4,8,4,46], e: [4,54,4,92], b: [56,8,56,46], c: [56,54,56,92],
+    g1: [8,50,27,50], g2: [33,50,52,50],
+    i: [30,10,30,44], m: [30,56,30,90],
+    h: [11,11,25,43], j: [49,11,35,43], l: [25,57,11,89], k: [35,57,49,89]
+  };
+  var SEVEN = ['a','b','c','d','e','f','g1','g2'];
+  var GLYPH = {
+    '0':'a b c d e f', '1':'b c', '2':'a b g1 g2 e d', '3':'a b g1 g2 c d', '4':'f g1 g2 b c',
+    '5':'a f g1 g2 c d', '6':'a f e d c g1 g2', '7':'a b c', '8':'a b c d e f g1 g2', '9':'a b c d f g1 g2',
+    S:'a f g1 g2 c d', U:'f e d c b', N:'f e h k c b', M:'f e h j b c', O:'a b c d e f', T:'a i m',
+    E:'a f g1 e d', W:'f e l k b c', D:'a b c d i m', H:'f e b c g1 g2', F:'a f e g1', R:'a b f e g1 g2 k',
+    I:'a d i m', A:'a b c e f g1 g2', K:'f e g1 j k', ' ':''
+  };
+  function lcdCell(svg, x, y, sc, full, w) {
+    var g = svgEl('g', { transform: 'translate(' + x + ',' + y + ') scale(' + sc + ') skewX(-5)' }, svg);
+    var segs = {};
+    (full ? Object.keys(SEG14) : SEVEN).forEach(function (k) {
+      var c = SEG14[k];
+      segs[k] = svgEl('line', { x1: c[0], y1: c[1], x2: c[2], y2: c[3], 'class': 'lcdseg off', 'stroke-width': w || 7 }, g);
+    });
+    return segs;
+  }
+  function lcdSet(cell, ch) {
+    var on = ' ' + (GLYPH[ch] || '') + ' ';
+    for (var k in cell) cell[k].setAttribute('class', on.indexOf(' ' + k + ' ') >= 0 ? 'lcdseg' : 'lcdseg off');
+  }
+  function lcdText(svg, x, y, size, txt, anchor) {
+    var t = svgEl('text', { x: x, y: y, 'font-size': size, 'class': 'lcdlabel', 'text-anchor': anchor || 'start' }, svg);
+    t.textContent = txt;
+    return t;
+  }
+  function lcdDot(svg, x, y, s) { return svgEl('rect', { x: x, y: y, width: s, height: s, 'class': 'lcdink' }, svg); }
+
+  // White panel: day + date
+  var lcdW = document.getElementById('lcdW');
+  var dayCells = [0, 1, 2].map(function (i) { return lcdCell(lcdW, 46 + i * 66, 38, 0.95, true, 9.5); });
+  lcdText(lcdW, 556, 98, 26, 'TODAY', 'end');
+  var dateCells = [];
+  var dx = 44;
+  for (var i = 0; i < 8; i++) {
+    dateCells.push(lcdCell(lcdW, dx, 196, 0.78, false, 11));
+    dx += 58;
+    if (i === 1 || i === 3) { lcdDot(lcdW, dx - 6, 268, 8); dx += 14; }
+  }
+
+  // Pink panel: sky + moon phase
+  var lcdP = document.getElementById('lcdP');
+  lcdText(lcdP, 44, 70, 20, 'SKY');
+  lcdText(lcdP, 556, 70, 20, 'MOON PHASE', 'end');
+  var skyIcon = svgEl('g', { transform: 'translate(150,190)', fill: 'none', stroke: '#1b1c12', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, lcdP);
+  var skyText = lcdText(lcdP, 150, 290, 20, '', 'middle');
+  var moonG = svgEl('g', { transform: 'translate(450,190)' }, lcdP);
+  svgEl('circle', { r: 50, fill: 'none', stroke: '#1b1c12', 'stroke-width': 4 }, moonG);
+  var moonLcd = svgEl('path', { 'class': 'lcdink', 'stroke-width': 0 }, moonG);
+  var moonPct = lcdText(lcdP, 450, 290, 20, '', 'middle');
+  var SUN_ICON = '<circle r="22"/>' + [0,45,90,135,180,225,270,315].map(function (a) {
+    return '<line x1="0" y1="-34" x2="0" y2="-46" transform="rotate(' + a + ')"/>';
+  }).join('');
+  var NIGHT_ICON = '<path d="M14,-38 A40,40 0 1 0 38,10 A30,30 0 1 1 14,-38 Z"/>' +
+    '<path d="M-44,-30 l3,-8 l3,8 l8,3 l-8,3 l-3,8 l-3,-8 l-8,-3 Z" stroke-width="3"/>';
+
+  // Yellow panel: big time, seconds, week number
+  var lcdY = document.getElementById('lcdY');
+  var timeCells = [];
+  [40, 180, 380, 520].forEach(function (x) { timeCells.push(lcdCell(lcdY, x, 150, 2.05, false, 10.5)); });
+  var colonA = lcdDot(lcdY, 334, 205, 22), colonB = lcdDot(lcdY, 326, 285, 22);
+  lcdText(lcdY, 64, 560, 22, 'SEC');
+  var secCells = [lcdCell(lcdY, 60, 590, 0.95, false, 11), lcdCell(lcdY, 128, 590, 0.95, false, 11)];
+  lcdText(lcdY, 640, 560, 22, 'WEEK', 'end');
+  var wkCells = [lcdCell(lcdY, 506, 590, 0.95, false, 11), lcdCell(lcdY, 574, 590, 0.95, false, 11)];
+
+  function isoWeek(d) {
+    var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    var day = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+  }
+  var lastSky = '';
+  function renderLcd(d) {
+    var day = DAYS[d.getDay()].slice(0, 3).toUpperCase();
+    for (var i = 0; i < 3; i++) lcdSet(dayCells[i], day[i]);
+    var ds = pad(d.getDate()) + pad(d.getMonth() + 1) + d.getFullYear();
+    for (i = 0; i < 8; i++) lcdSet(dateCells[i], ds[i]);
+    var ts = pad(d.getHours()) + pad(d.getMinutes());
+    lcdSet(timeCells[0], ts[0] === '0' ? ' ' : ts[0]);
+    for (i = 1; i < 4; i++) lcdSet(timeCells[i], ts[i]);
+    var blink = d.getSeconds() % 2 ? 0.07 : 1;
+    colonA.setAttribute('opacity', blink); colonB.setAttribute('opacity', blink);
+    var ss = pad(d.getSeconds());
+    lcdSet(secCells[0], ss[0]); lcdSet(secCells[1], ss[1]);
+    var wk = pad(isoWeek(d));
+    lcdSet(wkCells[0], wk[0]); lcdSet(wkCells[1], wk[1]);
+    // Rough UK sunrise and sunset (local clock time) for each month
+    var SUN = [[8.0,16.3],[7.3,17.2],[6.3,18.1],[6.3,19.9],[5.4,20.7],[4.8,21.3],[5.0,21.2],[5.8,20.4],[6.6,19.3],[7.4,18.2],[7.2,16.4],[8.0,15.9]][d.getMonth()];
+    var hf = d.getHours() + d.getMinutes() / 60, sky = (hf >= SUN[0] && hf < SUN[1]) ? 'day' : 'night';
+    if (sky !== lastSky) {
+      skyIcon.innerHTML = sky === 'day' ? SUN_ICON : NIGHT_ICON;
+      skyText.textContent = sky === 'day' ? 'DAY' : 'NIGHT';
+      lastSky = sky;
+    }
+    var p = moonPhase(d);
+    moonLcd.setAttribute('d', moonPath(p, 50));
+    moonPct.textContent = Math.round((1 - Math.cos(2 * Math.PI * p)) / 2 * 100) + '% LIT';
+  }
+
   /* ---------- Main loop ---------- */
   var RENDER = {
     digital: function (d) { renderText('digital', d); },
@@ -760,7 +909,8 @@
     analogue: renderAnalogue,
     moon: renderMoon,
     lava: function (d) { renderText('lava', d); },
-    sunrise: renderSunrise
+    sunrise: renderSunrise,
+    lcd: renderLcd
   };
   var current = 0;
   function render() {
