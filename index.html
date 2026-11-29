@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Big Clock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Fraunces:wght@300&family=Josefin+Sans:wght@500&family=Oswald:wght@500&family=Outfit:wght@200;300;400&family=Saira+Condensed:wght@300&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #000;
@@ -22,7 +25,7 @@
     cursor: none;
     touch-action: none;
   }
-  body { font-family: "Helvetica Neue", Roboto, Arial, sans-serif; }
+  body { font-family: "Outfit", "Helvetica Neue", Roboto, Arial, sans-serif; }
 
   /* Each style is a full-screen "theme" section; only the active one shows */
   .theme {
@@ -32,36 +35,46 @@
     align-items: center;
     justify-content: center;
     flex-direction: column;
+    overflow: hidden;
   }
   .theme.on { display: flex; }
 
-  /* Drift + dimming wrapper */
-  #stage { position: fixed; inset: 0; transition: transform 2s ease, opacity 0.6s ease; }
+  /* #stage: burn-in drift + tap dimming. #tint: automatic warm night mode */
+  #stage { position: fixed; inset: 0; background: #000; transition: transform 2s ease, opacity 0.6s ease; }
   body.dim  #stage { opacity: 0.45; }
   body.dark #stage { opacity: 0.18; }
+  #tint { position: absolute; inset: 0; transition: opacity 40s ease; }
+  body.night #tint { opacity: 0.55; }
+  /* Warm amber wash at night: multiply turns whites amber and leaves black alone */
+  #amber { position: absolute; inset: 0; background: #ff9a40; mix-blend-mode: multiply; opacity: 0; transition: opacity 40s ease; pointer-events: none; }
+  body.night #amber { opacity: 1; }
 
-  /* ---------- 1. Plain digital ---------- */
-  #t-digital .time {
-    font-size: min(31vw, 64vh);
-    font-weight: 300;
-    line-height: 0.9;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-  }
   .date {
     margin-top: 3vh;
-    font-size: min(5vw, 9vh);
+    font-size: min(4.6vw, 8vh);
+    font-weight: 300;
     color: var(--dim);
+    letter-spacing: 0.02em;
   }
 
-  /* ---------- 2. Flip clock ---------- */
+  /* ---------- Plain ---------- */
+  #t-digital .time {
+    font-size: min(31vw, 64vh);
+    font-weight: 200;
+    line-height: 0.9;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Flip ---------- */
   #t-flip { flex-direction: row; gap: 4vw; background: #0b0b0c; }
   .card {
     position: relative;
     width: 40vw;
-    height: 62vh;
+    height: 66vh;
     perspective: 220vh;
-    font-weight: 700;
+    font-family: "Oswald", sans-serif;
+    font-weight: 500;
     color: #ece8df;
   }
   .half {
@@ -78,9 +91,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: min(27vw, 52vh);
-    letter-spacing: -0.03em;
-    font-variant-numeric: tabular-nums;
+    font-size: 54vh;
+    line-height: 1;
   }
   .half.t { top: 0; border-radius: 2.4vh 2.4vh 0 0; transform-origin: bottom; border-bottom: 0.5vh solid #0b0b0c; box-sizing: border-box; }
   .half.b { bottom: 0; border-radius: 0 0 2.4vh 2.4vh; transform-origin: top; background: #222226; }
@@ -93,50 +105,165 @@
   @keyframes flapDown { from { transform: rotateX(0); } to { transform: rotateX(-90deg); } }
   @keyframes flapUp   { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
 
-  /* ---------- 3. Word clock ---------- */
+  /* ---------- Nixie ---------- */
+  #t-nixie { flex-direction: row; gap: 2.4vw; background: radial-gradient(ellipse at 50% 60%, #1a120c, #050302 70%); }
+  .tube {
+    position: relative;
+    width: 18vw;
+    height: 66vh;
+    border-radius: 9vw 9vw 2vh 2vh;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    background:
+      linear-gradient(90deg, rgba(255,255,255,0.09), rgba(255,255,255,0.015) 25%, rgba(255,255,255,0.01) 70%, rgba(255,255,255,0.07)),
+      repeating-linear-gradient(60deg, rgba(255,180,120,0.035) 0 1px, transparent 1px 1.4vh),
+      repeating-linear-gradient(-60deg, rgba(255,180,120,0.035) 0 1px, transparent 1px 1.4vh);
+    box-shadow: inset 0 0 4vh rgba(0, 0, 0, 0.6);
+    font-family: "Saira Condensed", sans-serif;
+    font-weight: 300;
+  }
+  .tube::after {
+    content: "";
+    position: absolute;
+    left: -6%; right: -6%; bottom: -3vh;
+    height: 4vh;
+    border-radius: 1vh;
+    background: linear-gradient(#2a2420, #110d0a);
+  }
+  .tube span {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 50vh;
+    line-height: 1;
+    color: rgba(255, 140, 60, 0.06);
+    transition: color 0.25s, text-shadow 0.25s;
+  }
+  .tube span.on {
+    color: #ffc89a;
+    text-shadow: 0 0 0.6vh #ff9a3c, 0 0 2.5vh #ff6a00, 0 0 6vh #ff4a00;
+  }
+  .nixcolon { display: flex; flex-direction: column; gap: 14vh; }
+  .nixcolon i { width: 1.8vh; height: 1.8vh; border-radius: 50%; background: #ffb070; box-shadow: 0 0 2vh #ff6a00; }
+
+  /* ---------- Orbit ---------- */
+  #t-orbit { background: radial-gradient(circle at 50% 50%, #0f1220, #04050a 70%); }
+  #t-orbit svg { height: 94vh; width: 94vh; }
+  .track { fill: none; stroke: #161a28; }
+  .arc { fill: none; stroke-linecap: round; filter: url(#orbglow); }
+  .otime { font-family: "Outfit", sans-serif; font-weight: 200; fill: #f2efe8; }
+  .odate { font-family: "Outfit", sans-serif; font-weight: 300; fill: #7d8196; letter-spacing: 0.5px; }
+
+  /* ---------- Typographic ---------- */
+  #t-type { background: #121110; }
+  #t-type.on { display: block; }
+  #t-type .th, #t-type .tm {
+    position: absolute;
+    font-family: "Anton", sans-serif;
+    font-size: 86vh;
+    line-height: 0.82;
+    letter-spacing: -0.01em;
+  }
+  #t-type .th { top: -3vh; left: 4vw; color: #efe9dc; }
+  #t-type .tm { bottom: -6vh; right: 4vw; color: transparent; -webkit-text-stroke: 0.45vh #ff5b2e; }
+  #t-type .tday {
+    position: absolute;
+    right: 2.2vw; top: 5vh;
+    writing-mode: vertical-rl;
+    font-size: 3vh;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: #8a8478;
+  }
+
+  /* ---------- Words ---------- */
   #t-words { background: #050505; }
   .grid {
     display: grid;
     grid-template-columns: repeat(12, 1fr);
     gap: 0.4vh 2.4vw;
+    font-family: "Josefin Sans", sans-serif;
     font-size: min(5vw, 5.8vh);
     line-height: 1.15;
-    font-weight: 500;
     text-align: center;
   }
-  .grid b { font-weight: inherit; color: #232323; transition: color 1.2s ease, text-shadow 1.2s ease; }
+  .grid b { font-weight: 500; color: #222; transition: color 1.2s ease, text-shadow 1.2s ease; }
   .grid b.lit { color: #f4efe4; text-shadow: 0 0 2vh rgba(255, 240, 210, 0.45); }
   .dots { display: flex; gap: 3vw; margin-top: 4vh; }
-  .dots i { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: #232323; transition: background 1s; }
+  .dots i { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: #222; transition: background 1s; }
   .dots i.lit { background: #f4efe4; box-shadow: 0 0 1.5vh rgba(255, 240, 210, 0.5); }
 
-  /* ---------- 4. Red LED ---------- */
-  #t-led { background: #000; }
+  /* ---------- Red LED ---------- */
   #t-led svg { width: 92vw; max-height: 76vh; }
   .seg { fill: #1e0605; transition: fill 0.15s; }
   .seg.lit { fill: #ff2b1c; filter: url(#glow); }
   .ledcolon { fill: #ff2b1c; filter: url(#glow); transition: opacity 0.3s; }
   .ledcolon.off { opacity: 0.12; }
 
-  /* ---------- 5. Analogue ---------- */
+  /* ---------- Analogue ---------- */
   #t-analogue { background: radial-gradient(circle at 50% 40%, #16181c, #050506 70%); }
   #t-analogue svg { height: 92vh; width: 92vh; }
   .tick { stroke: #4a4d55; stroke-width: 0.8; stroke-linecap: round; }
   .tick.hr { stroke: #d9d4c9; stroke-width: 2.2; }
   .hand { stroke-linecap: round; }
 
-  /* ---------- 6. Sunrise gradient ---------- */
-  #t-sunrise { transition: background 60s linear; }
-  #t-sunrise .time {
+  /* ---------- Moon ---------- */
+  #t-moon { flex-direction: row; gap: 6vw; background: radial-gradient(ellipse at 30% 40%, #10142a, #03040a 75%); }
+  #stars { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #moonsvg { position: relative; width: 58vh; height: 58vh; }
+  .moonside { position: relative; }
+  .moonside .time {
+    font-family: "Fraunces", serif;
+    font-weight: 300;
+    font-size: min(17vw, 34vh);
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+  }
+  .moonside .phase { margin-top: 3vh; font-size: 3.6vh; color: #c9c3b4; letter-spacing: 0.04em; }
+  .moonside .date { margin-top: 1vh; font-size: 3.2vh; }
+
+  /* ---------- Lava lamp ---------- */
+  #t-lava { background: #12061f; }
+  .blob {
+    position: absolute;
+    width: 75vmax; height: 75vmax;
+    border-radius: 50%;
+    mix-blend-mode: screen;
+    opacity: 0.85;
+  }
+  .blob.b1 { background: radial-gradient(circle, rgba(255,80,120,0.9), transparent 62%); left: -25vmax; top: -30vmax; animation: drift1 47s ease-in-out infinite alternate; }
+  .blob.b2 { background: radial-gradient(circle, rgba(255,150,40,0.8), transparent 62%); right: -30vmax; bottom: -35vmax; animation: drift2 61s ease-in-out infinite alternate; }
+  .blob.b3 { background: radial-gradient(circle, rgba(130,60,255,0.85), transparent 62%); left: 10vmax; bottom: -40vmax; animation: drift3 53s ease-in-out infinite alternate; }
+  .blob.b4 { background: radial-gradient(circle, rgba(40,180,255,0.6), transparent 62%); right: -10vmax; top: -40vmax; animation: drift4 71s ease-in-out infinite alternate; }
+  @keyframes drift1 { to { transform: translate(40vw, 35vh) scale(1.2); } }
+  @keyframes drift2 { to { transform: translate(-45vw, -30vh) scale(0.85); } }
+  @keyframes drift3 { to { transform: translate(30vw, -45vh) scale(1.15); } }
+  @keyframes drift4 { to { transform: translate(-35vw, 40vh) scale(0.9); } }
+  #t-lava .time, #t-lava .date { position: relative; }
+  #t-lava .time {
     font-size: min(30vw, 62vh);
     font-weight: 200;
     line-height: 0.9;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
     color: #fff;
-    text-shadow: 0 0.6vh 4vh rgba(0, 0, 0, 0.35);
+    text-shadow: 0 0.5vh 4vh rgba(30, 0, 40, 0.4);
   }
-  #t-sunrise .date { color: rgba(255, 255, 255, 0.7); }
+  #t-lava .date { color: rgba(255, 255, 255, 0.75); }
+
+  /* ---------- Sunrise ---------- */
+  #t-sunrise { transition: background 60s linear; }
+  #t-sunrise .time {
+    font-family: "Fraunces", serif;
+    font-size: min(28vw, 58vh);
+    font-weight: 300;
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+    color: #fff;
+    text-shadow: 0 0.6vh 4vh rgba(0, 0, 0, 0.3);
+  }
+  #t-sunrise .date { color: rgba(255, 255, 255, 0.75); }
 
   /* ---------- UI bits ---------- */
   #toast, #hint {
@@ -148,7 +275,7 @@
     pointer-events: none;
   }
   #hint { bottom: 3vh; font-size: 2.6vh; }
-  #toast { top: 4vh; font-size: 3.2vh; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0; }
+  #toast { top: 4vh; font-size: 3.2vh; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0; color: #cfcac0; text-shadow: 0 0 1vh #000; }
   #toast.show { opacity: 1; }
   .gone { opacity: 0; }
   /* The keep-awake video must be "visible" to count, so it is 1px and nearly transparent */
@@ -162,7 +289,7 @@
 </style>
 </head>
 <body>
-<div id="stage">
+<div id="stage"><div id="tint">
 
   <section class="theme" id="t-digital">
     <div class="time">--:--</div>
@@ -174,13 +301,45 @@
     <div class="card" id="flipM"></div>
   </section>
 
+  <section class="theme" id="t-nixie">
+    <div class="tube"></div><div class="tube"></div>
+    <div class="nixcolon"><i></i><i></i></div>
+    <div class="tube"></div><div class="tube"></div>
+  </section>
+
+  <section class="theme" id="t-orbit">
+    <svg viewBox="-100 -100 200 200" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="orbglow" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="2" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <circle class="track" r="90" stroke-width="3"/>
+      <circle class="track" r="78" stroke-width="5"/>
+      <circle class="track" r="64" stroke-width="7"/>
+      <circle id="arcS" class="arc" r="90" stroke-width="3" stroke="#a78bfa" transform="rotate(-90)"/>
+      <circle id="arcM" class="arc" r="78" stroke-width="5" stroke="#4fd1c5" transform="rotate(-90)"/>
+      <circle id="arcH" class="arc" r="64" stroke-width="7" stroke="#ffb347" transform="rotate(-90)"/>
+      <circle id="dotS" r="3.2" fill="#e9e0ff" filter="url(#orbglow)"/>
+      <text id="otime" class="otime" x="0" y="9" text-anchor="middle" font-size="30">--:--</text>
+      <text id="odate" class="odate" x="0" y="24" text-anchor="middle" font-size="6.5"></text>
+    </svg>
+  </section>
+
+  <section class="theme" id="t-type">
+    <div class="th">--</div>
+    <div class="tm">--</div>
+    <div class="tday"></div>
+  </section>
+
   <section class="theme" id="t-words">
     <div class="grid" id="grid"></div>
     <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
   </section>
 
   <section class="theme" id="t-led">
-    <svg id="ledsvg" viewBox="-20 -15 640 210" xmlns="http://www.w3.org/2000/svg">
+    <svg id="ledsvg" viewBox="-30 -15 640 210" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="4" result="b"/>
@@ -201,12 +360,46 @@
     </svg>
   </section>
 
+  <section class="theme" id="t-moon">
+    <svg id="stars" xmlns="http://www.w3.org/2000/svg"></svg>
+    <svg id="moonsvg" viewBox="-110 -110 220 220" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="moonlit" cx="40%" cy="38%" r="70%">
+          <stop offset="0" stop-color="#fbf7ec"/>
+          <stop offset="1" stop-color="#cfc8b6"/>
+        </radialGradient>
+        <filter id="moonglow" x="-40%" y="-40%" width="180%" height="180%">
+          <feGaussianBlur stdDeviation="6" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <clipPath id="litclip"><path id="litpath"/></clipPath>
+      </defs>
+      <circle r="100" fill="#161a26"/>
+      <path id="moonlitshape" fill="url(#moonlit)" filter="url(#moonglow)"/>
+      <g clip-path="url(#litclip)" fill="#8f8877" opacity="0.18">
+        <circle cx="-30" cy="-35" r="16"/><circle cx="25" cy="-50" r="9"/><circle cx="38" cy="10" r="20"/>
+        <circle cx="-45" cy="25" r="11"/><circle cx="5" cy="45" r="14"/><circle cx="-10" cy="0" r="7"/>
+      </g>
+    </svg>
+    <div class="moonside">
+      <div class="time">--:--</div>
+      <div class="phase"></div>
+      <div class="date"></div>
+    </div>
+  </section>
+
+  <section class="theme" id="t-lava">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div>
+    <div class="time">--:--</div>
+    <div class="date"></div>
+  </section>
+
   <section class="theme" id="t-sunrise">
     <div class="time">--:--</div>
     <div class="date"></div>
   </section>
 
-</div>
+</div><div id="amber"></div></div>
 <div id="toast"></div>
 <div id="hint">Tap: full screen, then dim. Swipe: change style.</div>
 <video id="keepawake" src="keepawake.mp4" muted loop playsinline autoplay></video>
@@ -215,17 +408,38 @@
   var THEMES = [
     { id: 'digital',  name: 'Plain' },
     { id: 'flip',     name: 'Flip' },
+    { id: 'nixie',    name: 'Nixie' },
+    { id: 'orbit',    name: 'Orbit', smooth: true },
+    { id: 'type',     name: 'Typographic' },
     { id: 'words',    name: 'Words' },
     { id: 'led',      name: 'Red LED' },
-    { id: 'analogue', name: 'Analogue' },
+    { id: 'analogue', name: 'Analogue', smooth: true },
+    { id: 'moon',     name: 'Moon' },
+    { id: 'lava',     name: 'Lava lamp' },
     { id: 'sunrise',  name: 'Sunrise' }
   ];
+  var NIGHT_START = 22, NIGHT_END = 7; // automatic warm dimming between these hours
+
   var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   var MONTHS = ['January','February','March','April','May','June','July',
                 'August','September','October','November','December'];
+  var NS = 'http://www.w3.org/2000/svg';
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function dateText(d) { return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function svgEl(name, attrs, parent) {
+    var el = document.createElementNS(NS, name);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+
+  /* ---------- Simple text styles (Plain, Lava, Sunrise) ---------- */
+  function renderText(id, d) {
+    var sec = document.getElementById('t-' + id);
+    sec.querySelector('.time').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    sec.querySelector('.date').textContent = dateText(d);
+  }
 
   /* ---------- Flip ---------- */
   function buildCard(el) {
@@ -246,16 +460,69 @@
       c.val = v; return;
     }
     var old = c.val;
-    c.top.textContent = v;   // static top shows new straight away (hidden under falling flap)
-    c.bot.textContent = old; // static bottom keeps old until the new flap lands
+    c.top.textContent = v;
+    c.bot.textContent = old;
     c.ftop.textContent = old;
     c.fbot.textContent = v;
     c.el.classList.remove('flip');
-    void c.el.offsetWidth;   // restart the animation
+    void c.el.offsetWidth;
     c.el.classList.add('flip');
     clearTimeout(c.timer);
     c.timer = setTimeout(function () { c.bot.textContent = v; c.el.classList.remove('flip'); }, 600);
     c.val = v;
+  }
+
+  /* ---------- Nixie ---------- */
+  var tubes = [];
+  Array.prototype.forEach.call(document.querySelectorAll('.tube'), function (t) {
+    var spans = [];
+    // Real nixie tubes stack all ten digits; the unlit ones show faintly
+    [1, 0, 2, 9, 3, 8, 4, 7, 5, 6].forEach(function (n) {
+      var s = document.createElement('span');
+      s.textContent = n;
+      t.appendChild(s);
+      spans[n] = s;
+    });
+    tubes.push({ spans: spans, val: -1 });
+  });
+  function renderNixie(d) {
+    var s = pad(d.getHours()) + pad(d.getMinutes());
+    for (var i = 0; i < 4; i++) {
+      var n = +s[i];
+      if (tubes[i].val === n) continue;
+      if (tubes[i].val >= 0) tubes[i].spans[tubes[i].val].className = '';
+      tubes[i].spans[n].className = 'on';
+      tubes[i].val = n;
+    }
+  }
+
+  /* ---------- Orbit ---------- */
+  var arcS = document.getElementById('arcS'), arcM = document.getElementById('arcM'), arcH = document.getElementById('arcH');
+  var dotS = document.getElementById('dotS');
+  var CIRC = { S: 2 * Math.PI * 90, M: 2 * Math.PI * 78, H: 2 * Math.PI * 64 };
+  arcS.setAttribute('stroke-dasharray', CIRC.S);
+  arcM.setAttribute('stroke-dasharray', CIRC.M);
+  arcH.setAttribute('stroke-dasharray', CIRC.H);
+  function renderOrbit(d) {
+    var s = d.getSeconds() + d.getMilliseconds() / 1000;
+    var m = d.getMinutes() + s / 60;
+    var h = (d.getHours() % 12) + m / 60;
+    arcS.setAttribute('stroke-dashoffset', CIRC.S * (1 - s / 60));
+    arcM.setAttribute('stroke-dashoffset', CIRC.M * (1 - m / 60));
+    arcH.setAttribute('stroke-dashoffset', CIRC.H * (1 - h / 12));
+    var a = (s / 60) * 2 * Math.PI - Math.PI / 2;
+    dotS.setAttribute('cx', 90 * Math.cos(a));
+    dotS.setAttribute('cy', 90 * Math.sin(a));
+    document.getElementById('otime').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    document.getElementById('odate').textContent = dateText(d).toUpperCase();
+  }
+
+  /* ---------- Typographic ---------- */
+  function renderType(d) {
+    var sec = document.getElementById('t-type');
+    sec.querySelector('.th').textContent = pad(d.getHours());
+    sec.querySelector('.tm').textContent = pad(d.getMinutes());
+    sec.querySelector('.tday').textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
   }
 
   /* ---------- Words ---------- */
@@ -315,7 +582,7 @@
     for (var i = 0; i < 4; i++) dotEls[i].className = i < m % 5 ? 'lit' : '';
   }
 
-  /* ---------- LED ---------- */
+  /* ---------- Red LED ---------- */
   var SEGS = {
     a: '14,0 86,0 94,8 86,16 14,16 6,8',
     b: '92,12 100,20 100,78 92,86 84,78 84,20',
@@ -326,31 +593,16 @@
     g: '14,82 86,82 94,90 86,98 14,98 6,90'
   };
   var DIGITS = ['abcdef','bc','abged','abgcd','fgbc','afgcd','afgedc','abc','abcdefg','abcdfg'];
-  var NS = 'http://www.w3.org/2000/svg';
   var ledSvg = document.getElementById('ledsvg');
   var ledDigits = [];
   [0, 130, 330, 460].forEach(function (x) {
-    var g = document.createElementNS(NS, 'g');
-    g.setAttribute('transform', 'translate(' + x + ',0) skewX(-6)');
+    var g = svgEl('g', { transform: 'translate(' + x + ',0) skewX(-6)' }, ledSvg);
     var segs = {};
-    for (var k in SEGS) {
-      var p = document.createElementNS(NS, 'polygon');
-      p.setAttribute('points', SEGS[k]);
-      p.setAttribute('class', 'seg');
-      g.appendChild(p);
-      segs[k] = p;
-    }
-    ledSvg.appendChild(g);
+    for (var k in SEGS) segs[k] = svgEl('polygon', { points: SEGS[k], 'class': 'seg' }, g);
     ledDigits.push(segs);
   });
-  var colon = document.createElementNS(NS, 'g');
-  colon.setAttribute('class', 'ledcolon');
-  [55, 125].forEach(function (y) {
-    var c = document.createElementNS(NS, 'circle');
-    c.setAttribute('cx', 290); c.setAttribute('cy', y); c.setAttribute('r', 10);
-    colon.appendChild(c);
-  });
-  ledSvg.appendChild(colon);
+  var colon = svgEl('g', { 'class': 'ledcolon' }, ledSvg);
+  [55, 125].forEach(function (y) { svgEl('circle', { cx: 290, cy: y, r: 10 }, colon); });
   function renderLed(d) {
     var s = pad(d.getHours()) + pad(d.getMinutes());
     for (var i = 0; i < 4; i++) {
@@ -360,23 +612,72 @@
     colon.setAttribute('class', d.getSeconds() % 2 ? 'ledcolon off' : 'ledcolon');
   }
 
-  /* ---------- Analogue ---------- */
+  /* ---------- Analogue (gliding second hand) ---------- */
   var ticks = document.getElementById('ticks');
   for (var i = 0; i < 60; i++) {
     var hr = i % 5 === 0;
-    var l = document.createElementNS(NS, 'line');
-    l.setAttribute('x1', 0); l.setAttribute('x2', 0);
-    l.setAttribute('y1', hr ? -86 : -90); l.setAttribute('y2', -94);
-    l.setAttribute('class', hr ? 'tick hr' : 'tick');
-    l.setAttribute('transform', 'rotate(' + i * 6 + ')');
-    ticks.appendChild(l);
+    svgEl('line', { x1: 0, x2: 0, y1: hr ? -86 : -90, y2: -94, 'class': hr ? 'tick hr' : 'tick', transform: 'rotate(' + i * 6 + ')' }, ticks);
   }
   var hHand = document.getElementById('hHand'), mHand = document.getElementById('mHand'), sHand = document.getElementById('sHand');
   function renderAnalogue(d) {
-    var s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+    var s = d.getSeconds() + d.getMilliseconds() / 1000;
+    var m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
     hHand.setAttribute('transform', 'rotate(' + h * 30 + ')');
     mHand.setAttribute('transform', 'rotate(' + m * 6 + ')');
     sHand.setAttribute('transform', 'rotate(' + s * 6 + ')');
+  }
+
+  /* ---------- Moon ---------- */
+  var starSvg = document.getElementById('stars');
+  for (var i = 0; i < 90; i++) {
+    svgEl('circle', {
+      cx: (Math.random() * 100).toFixed(2) + '%',
+      cy: (Math.random() * 100).toFixed(2) + '%',
+      r: (Math.random() * 1.1 + 0.3).toFixed(2),
+      fill: '#fff',
+      opacity: (Math.random() * 0.5 + 0.15).toFixed(2)
+    }, starSvg);
+  }
+  var SYNODIC = 29.530588853;
+  var NEW_MOON = Date.UTC(2000, 0, 6, 18, 14); // a known new moon
+  function moonPhase(d) {
+    var days = (d.getTime() - NEW_MOON) / 86400000;
+    var p = (days % SYNODIC) / SYNODIC;
+    return p < 0 ? p + 1 : p; // 0 = new, 0.5 = full
+  }
+  function phaseName(p) {
+    if (p < 0.03 || p > 0.97) return 'New moon';
+    if (p < 0.22) return 'Waxing crescent';
+    if (p < 0.28) return 'First quarter';
+    if (p < 0.47) return 'Waxing gibbous';
+    if (p < 0.53) return 'Full moon';
+    if (p < 0.72) return 'Waning gibbous';
+    if (p < 0.78) return 'Last quarter';
+    return 'Waning crescent';
+  }
+  function moonPath(p, R) {
+    // Lit on the right while waxing, on the left while waning (as seen from the UK)
+    var rx = Math.abs(Math.cos(2 * Math.PI * p)) * R;
+    var waxing = p < 0.5;
+    var edge = waxing ? 1 : 0;
+    var term = waxing ? (p < 0.25 ? 0 : 1) : (p < 0.75 ? 0 : 1);
+    return 'M0,' + -R + ' A' + R + ',' + R + ' 0 0 ' + edge + ' 0,' + R +
+           ' A' + rx.toFixed(2) + ',' + R + ' 0 0 ' + term + ' 0,' + -R + ' Z';
+  }
+  var lastMoonKey = '';
+  function renderMoon(d) {
+    var sec = document.getElementById('t-moon');
+    sec.querySelector('.time').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    sec.querySelector('.date').textContent = dateText(d);
+    var p = moonPhase(d);
+    var key = p.toFixed(3);
+    if (key === lastMoonKey) return;
+    lastMoonKey = key;
+    var path = moonPath(p, 100);
+    document.getElementById('moonlitshape').setAttribute('d', path);
+    document.getElementById('litpath').setAttribute('d', path);
+    var lit = Math.round((1 - Math.cos(2 * Math.PI * p)) / 2 * 100);
+    sec.querySelector('.phase').textContent = phaseName(p) + ', ' + lit + '% lit';
   }
 
   /* ---------- Sunrise ---------- */
@@ -398,36 +699,46 @@
     a = hex(a); b = hex(b);
     return 'rgb(' + [0,1,2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * t); }).join(',') + ')';
   }
-  var sunEl = document.getElementById('t-sunrise');
   function renderSunrise(d) {
+    renderText('sunrise', d);
     var h = d.getHours() + d.getMinutes() / 60;
     for (var i = 0; i < SKY.length - 1; i++) {
       if (h >= SKY[i][0] && h < SKY[i + 1][0]) {
         var t = (h - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]);
-        sunEl.style.background = 'linear-gradient(to bottom,' + mix(SKY[i][1], SKY[i+1][1], t) + ',' + mix(SKY[i][2], SKY[i+1][2], t) + ')';
+        document.getElementById('t-sunrise').style.background =
+          'linear-gradient(to bottom,' + mix(SKY[i][1], SKY[i+1][1], t) + ',' + mix(SKY[i][2], SKY[i+1][2], t) + ')';
         break;
       }
     }
   }
 
   /* ---------- Main loop ---------- */
+  var RENDER = {
+    digital: function (d) { renderText('digital', d); },
+    flip: function (d) { setCard(flipH, pad(d.getHours())); setCard(flipM, pad(d.getMinutes())); },
+    nixie: renderNixie,
+    orbit: renderOrbit,
+    type: renderType,
+    words: renderWords,
+    led: renderLed,
+    analogue: renderAnalogue,
+    moon: renderMoon,
+    lava: function (d) { renderText('lava', d); },
+    sunrise: renderSunrise
+  };
   var current = 0;
   function render() {
     var d = new Date();
-    var hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
-    var id = THEMES[current].id;
-    if (id === 'digital' || id === 'sunrise') {
-      var sec = document.getElementById('t-' + id);
-      sec.querySelector('.time').textContent = hm;
-      sec.querySelector('.date').textContent = dateText(d);
-      if (id === 'sunrise') renderSunrise(d);
-    }
-    if (id === 'flip') { setCard(flipH, pad(d.getHours())); setCard(flipM, pad(d.getMinutes())); }
-    if (id === 'words') renderWords(d);
-    if (id === 'led') renderLed(d);
-    if (id === 'analogue') renderAnalogue(d);
+    RENDER[THEMES[current].id](d);
+    var h = d.getHours();
+    document.body.classList.toggle('night', h >= NIGHT_START || h < NIGHT_END);
   }
   setInterval(render, 1000);
+  // Smooth styles (Orbit, Analogue) also update every animation frame
+  (function frame() {
+    if (THEMES[current].smooth && !document.hidden) RENDER[THEMES[current].id](new Date());
+    (window.requestAnimationFrame || function (f) { setTimeout(f, 50); })(frame);
+  })();
 
   var toast = document.getElementById('toast'), toastTimer;
   function showTheme(i, announce) {
@@ -448,6 +759,9 @@
   var start = 0;
   THEMES.forEach(function (t, i) { if (t.id === want) start = i; });
   showTheme(start, false);
+  // ?night=1 or ?night=0 forces night mode on or off (for previews)
+  var forceNight = (location.search.match(/night=(\d)/) || [])[1];
+  if (forceNight !== undefined) { NIGHT_START = forceNight === '1' ? 0 : 99; NIGHT_END = 0; render(); }
 
   /* ---------- Burn-in drift ---------- */
   var stage = document.getElementById('stage');
@@ -471,7 +785,11 @@
   var hint = document.getElementById('hint');
   var LEVELS = ['', 'dim', 'dark'];
   var level = +store('clock-level') || 0;
-  document.body.className = LEVELS[level] || '';
+  function applyLevel() {
+    document.body.classList.remove('dim', 'dark');
+    if (LEVELS[level]) document.body.classList.add(LEVELS[level]);
+  }
+  applyLevel();
 
   var sx = null, sy = null, swiped = false;
   document.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; swiped = false; }, { passive: true });
@@ -501,7 +819,7 @@
       return;
     }
     level = (level + 1) % LEVELS.length;
-    document.body.className = LEVELS[level];
+    applyLevel();
     store('clock-level', level);
   });
   setTimeout(function () { hint.className = 'gone'; }, 8000);
