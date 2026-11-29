@@ -7,7 +7,7 @@
 <title>Big Clock</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Fraunces:wght@300&family=Josefin+Sans:wght@500&family=Oswald:wght@500&family=Outfit:wght@200;300;400&family=Saira+Condensed:wght@300&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Krona+One&family=Fraunces:wght@300&family=Josefin+Sans:wght@500&family=Oswald:wght@500&family=Outfit:wght@200;300;400&family=Saira+Condensed:wght@300&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #000;
@@ -262,6 +262,21 @@
   .lcdlabel { font-family: "Outfit", sans-serif; font-weight: 600; fill: #1b1c12; letter-spacing: 1.5px; }
   .lcdink { fill: #1b1c12; stroke: #1b1c12; }
 
+  /* ---------- Mid-century ---------- */
+  #t-mid { background: #050505; }
+  #midsvg { width: 100%; height: 100%; }
+  #t-mid { --face: #efeadb; --ink: #1c1c1a; --hand: #1c1c1a; --hand2: #1c1c1a; --tick: #1c1c1a; }
+  #t-mid.dark { --face: #0b0b0b; --ink: #eee2bf; --hand: #f0d27a; --hand2: #a8812f; --tick: #d8cba6; }
+  .midface { fill: var(--face); transition: fill 2s; }
+  .midnum { font-family: "Krona One", sans-serif; fill: var(--ink); transition: fill 2s; }
+  .midline { stroke: var(--tick); stroke-width: 1.6; opacity: 0.85; }
+  .middot { fill: var(--tick); }
+  .midday { font-family: "Outfit", sans-serif; font-weight: 400; fill: var(--ink); letter-spacing: 7px; opacity: 0.75; }
+  .midhand { fill: url(#brass); }
+  #t-mid:not(.dark) .midhand { fill: var(--hand); }
+  .midsec { stroke: var(--hand); fill: var(--hand); }
+  #t-mid.dark .midsec { stroke: #e6c464; fill: #e6c464; }
+
   /* ---------- UI bits ---------- */
   #toast, #hint {
     position: fixed;
@@ -400,6 +415,10 @@
     <div class="panel p-yellow"><svg id="lcdY" viewBox="0 0 700 760" preserveAspectRatio="xMidYMid meet"></svg></div>
   </section>
 
+  <section class="theme" id="t-mid">
+    <svg id="midsvg" viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"></svg>
+  </section>
+
 </div><div id="amber"></div></div>
 <div id="toast"></div>
 <div id="hint">Tap: full screen, then dim. Swipe: change style.</div>
@@ -412,7 +431,8 @@
     { id: 'flip',     name: 'Flip' },
     { id: 'type',     name: 'Typographic' },
     { id: 'moon',     name: 'Moon' },
-    { id: 'lcd',      name: 'LCD' }
+    { id: 'lcd',      name: 'LCD' },
+    { id: 'mid',      name: 'Mid-century', smooth: true }
   ];
   var NIGHT_START = 22, NIGHT_END = 7; // automatic warm dimming between these hours
 
@@ -782,6 +802,13 @@
     }
   }
 
+  // Rough UK sunrise and sunset (local clock time) for each month
+  var SUNTIMES = [[8.0,16.3],[7.3,17.2],[6.3,18.1],[6.3,19.9],[5.4,20.7],[4.8,21.3],[5.0,21.2],[5.8,20.4],[6.6,19.3],[7.4,18.2],[7.2,16.4],[8.0,15.9]];
+  function isDaylight(d) {
+    var t = SUNTIMES[d.getMonth()], h = d.getHours() + d.getMinutes() / 60;
+    return h >= t[0] && h < t[1];
+  }
+
   /* ---------- LCD panels ---------- */
   // An upright LCD cell in a 60 x 100 box. Segments are chunky blocks with
   // angled ends and small gaps, like a real liquid-crystal display.
@@ -898,9 +925,7 @@
     lcdSet(secCells[0], ss[0]); lcdSet(secCells[1], ss[1]);
     var wk = pad(isoWeek(d));
     lcdSet(wkCells[0], wk[0]); lcdSet(wkCells[1], wk[1]);
-    // Rough UK sunrise and sunset (local clock time) for each month
-    var SUN = [[8.0,16.3],[7.3,17.2],[6.3,18.1],[6.3,19.9],[5.4,20.7],[4.8,21.3],[5.0,21.2],[5.8,20.4],[6.6,19.3],[7.4,18.2],[7.2,16.4],[8.0,15.9]][d.getMonth()];
-    var hf = d.getHours() + d.getMinutes() / 60, sky = (hf >= SUN[0] && hf < SUN[1]) ? 'day' : 'night';
+    var sky = isDaylight(d) ? 'day' : 'night';
     if (sky !== lastSky) {
       skyIcon.innerHTML = sky === 'day' ? SUN_ICON : NIGHT_ICON;
       skyText.textContent = sky === 'day' ? 'DAY' : 'NIGHT';
@@ -910,6 +935,83 @@
     moonLcd.setAttribute('d', moonPath(p, 50));
     moonPct.textContent = Math.round((1 - Math.cos(2 * Math.PI * p)) / 2 * 100) + '% LIT';
   }
+
+  /* ---------- Mid-century (wide analogue) ---------- */
+  var midSvg = document.getElementById('midsvg');
+  var MX = 640, MY = 400;            // centre of the face
+  var RA = 520, RB = 296, RN = 4;    // numerals sit on a rounded-rectangle (superellipse) path
+  var DX = 256, DY = 228;            // dotted inner ring
+  function superPoint(ang, a, b) {
+    var dx = Math.sin(ang), dy = -Math.cos(ang);
+    var t = 1 / Math.pow(Math.pow(Math.abs(dx) / a, RN) + Math.pow(Math.abs(dy) / b, RN), 1 / RN);
+    return [dx * t, dy * t];
+  }
+  midSvg.innerHTML =
+    '<defs>' +
+      '<linearGradient id="brass" x1="0" x2="1"><stop offset="0" stop-color="#f6dc8a"/><stop offset="0.5" stop-color="#d9b154"/><stop offset="1" stop-color="#9c7629"/></linearGradient>' +
+      '<radialGradient id="midglare" cx="18%" cy="78%" r="30%"><stop offset="0" stop-color="#fff" stop-opacity="0.07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+      '<filter id="handshadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="3" dy="5" stdDeviation="4" flood-opacity="0.35"/></filter>' +
+    '</defs>';
+  // Case and face
+  svgEl('rect', { x: 0, y: 0, width: 1280, height: 800, fill: '#050505' }, midSvg);
+  svgEl('rect', { x: 26, y: 26, width: 1228, height: 748, rx: 6, 'class': 'midface' }, midSvg);
+  // Crosshair: full-width horizontal line, vertical line inside the ring
+  // (gaps leave room for the 9, the 3 and the day label)
+  [[40, MX - RA - 48], [MX - RA + 48, MX + RA - 48], [MX + RA + 48, 1240]].forEach(function (seg) {
+    svgEl('line', { x1: seg[0], y1: MY, x2: seg[1], y2: MY, 'class': 'midline' }, midSvg);
+  });
+  svgEl('line', { x1: MX, y1: MY - DY, x2: MX, y2: MY + 84, 'class': 'midline' }, midSvg);
+  svgEl('line', { x1: MX, y1: MY + 124, x2: MX, y2: MY + DY, 'class': 'midline' }, midSvg);
+  // Minute dots on the ring, larger at each hour
+  for (var i = 0; i < 60; i++) {
+    var an = i * Math.PI / 30;
+    svgEl('circle', { cx: MX + Math.sin(an) * DX, cy: MY - Math.cos(an) * DY, r: i % 5 ? 2.6 : 6, 'class': 'middot' }, midSvg);
+  }
+  // Hour numerals with a short line reaching out from the ring
+  for (var hN = 1; hN <= 12; hN++) {
+    var ang = hN * Math.PI / 6;
+    var pN = superPoint(ang, RA, RB);
+    var ring = [Math.sin(ang) * DX, -Math.cos(ang) * DY];
+    if (hN % 3) {
+      var k = 0.72;
+      svgEl('line', { x1: MX + ring[0] * 1.04, y1: MY + ring[1] * 1.04, x2: MX + ring[0] + (pN[0] - ring[0]) * k, y2: MY + ring[1] + (pN[1] - ring[1]) * k, 'class': 'midline' }, midSvg);
+    }
+    var num = svgEl('text', { x: MX + pN[0], y: MY + pN[1] + 27, 'font-size': 76, 'text-anchor': 'middle', 'class': 'midnum' }, midSvg);
+    num.textContent = hN;
+  }
+  // Numeral backing so the horizontal line stops neatly at 3 and 9
+  var dayLabel = svgEl('text', { x: MX + 4, y: MY + 112, 'font-size': 22, 'text-anchor': 'middle', 'class': 'midday' }, midSvg);
+  // Hands (drawn pointing at 12, then rotated)
+  var hands = svgEl('g', { filter: 'url(#handshadow)' }, midSvg);
+  var midH = svgEl('path', { d: 'M-11,34 L-8,-196 Q0,-212 8,-196 L11,34 Z', 'class': 'midhand' }, hands);
+  var midM = svgEl('path', { d: 'M-8.5,38 L-5.5,-300 Q0,-314 5.5,-300 L8.5,38 Z', 'class': 'midhand' }, hands);
+  var midS = svgEl('g', {}, hands);
+  svgEl('line', { x1: 0, y1: 74, x2: 0, y2: -300, 'stroke-width': 2.6, 'class': 'midsec' }, midS);
+  svgEl('circle', { r: 9, 'class': 'midsec' }, midS);
+  svgEl('circle', { r: 16, fill: 'url(#brass)' }, hands);
+  svgEl('circle', { r: 5, fill: '#2a2214' }, hands);
+  [midH, midM, midS].forEach(function (el) { el.setAttribute('data-base', 'translate(' + MX + ',' + MY + ')'); });
+  hands.setAttribute('transform', '');
+  // Soft reflection on the glass
+  svgEl('rect', { x: 26, y: 26, width: 1228, height: 748, fill: 'url(#midglare)', 'pointer-events': 'none' }, midSvg);
+
+  var midSec = document.getElementById('t-mid');
+  function renderMid(d) {
+    var s = d.getSeconds() + d.getMilliseconds() / 1000;
+    var m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+    midH.setAttribute('transform', 'translate(' + MX + ',' + MY + ') rotate(' + h * 30 + ')');
+    midM.setAttribute('transform', 'translate(' + MX + ',' + MY + ') rotate(' + m * 6 + ')');
+    midS.setAttribute('transform', 'translate(' + MX + ',' + MY + ') rotate(' + s * 6 + ')');
+    var dayTxt = DAYS[d.getDay()].toUpperCase();
+    if (dayLabel.textContent !== dayTxt) dayLabel.textContent = dayTxt;
+    var dark = !isDaylight(d) || /dark=1/.test(location.search);
+    if (/dark=0/.test(location.search)) dark = false;
+    midSec.classList.toggle('dark', dark);
+  }
+  // The centre caps need to sit at the centre too
+  Array.prototype.forEach.call(hands.querySelectorAll(':scope > circle'), function (c) {
+    c.setAttribute('cx', MX); c.setAttribute('cy', MY);
+  });
 
   /* ---------- Main loop ---------- */
   var RENDER = {
@@ -924,7 +1026,8 @@
     moon: renderMoon,
     lava: function (d) { renderText('lava', d); },
     sunrise: renderSunrise,
-    lcd: renderLcd
+    lcd: renderLcd,
+    mid: renderMid
   };
   var current = 0;
   function render() {
